@@ -26,4 +26,24 @@ class StorageOpenDiagnosticTest {
         first.initCause(second);second.initCause(first)
         assertEquals("HRT-ST00-OTHER",StorageOpenDiagnostic.code(first))
     }
+
+    @Test fun unclassifiedOpenPreservesTheOriginalExceptionAndInnermostStage() {
+        val failure=IllegalStateException("synthetic private generation path")
+        val actual=runCatching {
+            StorageOpenDiagnostic.at(StorageOpenStage.SESSION_SOURCE) {
+                StorageOpenDiagnostic.at(StorageOpenStage.GENERATION_DIRECTORY) { throw failure }
+            }
+        }.exceptionOrNull()
+        assertSame(failure,actual)
+        assertEquals("HRT-LG01-STATE",StorageOpenDiagnostic.code(failure))
+    }
+
+    @Test fun explicitKeyFailureKeepsPriorityThroughAnOuterOpenStage() {
+        val failure=KeyRecoveryRequired(AEADBadTagException("synthetic private bytes"),StorageOpenStage.UNWRAP)
+        val actual=runCatching {
+            StorageOpenDiagnostic.at(StorageOpenStage.GENERATION_DATABASE) { throw failure }
+        }.exceptionOrNull()
+        assertSame(failure,actual)
+        assertEquals("HRT-KW03-TAG",StorageOpenDiagnostic.code(failure))
+    }
 }

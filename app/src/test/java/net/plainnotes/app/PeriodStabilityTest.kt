@@ -152,7 +152,12 @@ class PeriodStabilityTest {
     )
 
     private fun run(dataset:suspend ()->Unit,ops:List<suspend ()->Unit>):Snapshot=runBlocking {
-        context.deleteDatabase(name);db.close();open();TimeZone.setDefault(TimeZone.getTimeZone(paris));Locale.setDefault(Locale.ROOT)
+        db.close()
+        context.deleteDatabase(name)
+        check(!context.getDatabasePath(name).exists()) { "Could not reset the period stability test database" }
+        open()
+        TimeZone.setDefault(TimeZone.getTimeZone(paris))
+        Locale.setDefault(Locale.ROOT)
         dataset();snapshot();ops.forEach{it()};TimeZone.setDefault(TimeZone.getTimeZone(paris));snapshot()
     }
 

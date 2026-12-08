@@ -45,9 +45,13 @@ const val BACKFILL_MAX_DAYS=731L
     /** Fresh metadata capture for a NEW screen or scheduling batch, never for retagging old IDs. */
     suspend fun currentGenerationScope():LibraryRequestScope=withContext(Dispatchers.IO) {
         val database=access.get(space)
-        DatabaseAccess.withActiveHandle(database) {
-            val live=requireNotNull(AttachmentIdentity.current(database.openHelper.writableDatabase))
-            LibraryRequestScope(DatabaseAccess.handleIdentity(database),live.dataset,live.epoch)
+        StorageOpenDiagnostic.at(StorageOpenStage.SCOPE_TRANSACTION) {
+            DatabaseAccess.withActiveHandle(database) {
+                StorageOpenDiagnostic.at(StorageOpenStage.SCOPE_IDENTITY) {
+                    val live=requireNotNull(AttachmentIdentity.current(database.openHelper.writableDatabase))
+                    LibraryRequestScope(DatabaseAccess.handleIdentity(database),live.dataset,live.epoch)
+                }
+            }
         }
     }
     suspend fun validateGeneration()=withContext(Dispatchers.IO) {

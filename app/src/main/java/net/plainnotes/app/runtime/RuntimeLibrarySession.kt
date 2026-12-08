@@ -29,17 +29,24 @@ class RuntimeLibrarySession(private val source:NotesRepository,private val saved
     fun checkRequest() {if(closed || !allowed)throw LibraryRequestRevoked()}
     suspend fun initialize(onBound:(NotesRepository)->Unit={}):NotesRepository {
         try {
-            val raw=runCatching {saved.get<ArrayList<String>>(SAVED_SCOPE)}.getOrNull()
-            val restored=LibraryRequestScope.decode(raw)
-            if((saved.contains(SAVED_SCOPE) && restored==null) || (saved.get<Boolean>(RESTORED)==true && restored==null)) {
-                invalidate(R.string.library_scope_unknown);throw LibraryScopeMismatch()
+            val restored=StorageOpenDiagnostic.at(StorageOpenStage.SESSION_STATE) {
+                val raw=runCatching {saved.get<ArrayList<String>>(SAVED_SCOPE)}.getOrNull()
+                val scope=LibraryRequestScope.decode(raw)
+                if((saved.contains(SAVED_SCOPE) && scope==null) || (saved.get<Boolean>(RESTORED)==true && scope==null)) {
+                    invalidate(R.string.library_scope_unknown);throw LibraryScopeMismatch()
+                }
+                scope
             }
-            val current=source.currentGenerationScope()
-            if(restored!=null && restored!=current)throw LibraryScopeMismatch()
-            checkRequest();frozen=current
-            val repo=source.forGeneration(current,::checkRequest).pinnedTo(Space.PRIMARY)
-            saved[SAVED_SCOPE]=current.encoded()
-            bound=repo;onBound(repo)
+            val current=StorageOpenDiagnostic.at(StorageOpenStage.SESSION_SOURCE) {source.currentGenerationScope()}
+            val repo=StorageOpenDiagnostic.at(StorageOpenStage.SESSION_STATE) {
+                if(restored!=null && restored!=current)throw LibraryScopeMismatch()
+                checkRequest();frozen=current
+                source.forGeneration(current,::checkRequest).pinnedTo(Space.PRIMARY).also {
+                    saved[SAVED_SCOPE]=current.encoded()
+                    bound=it
+                }
+            }
+            StorageOpenDiagnostic.at(StorageOpenStage.SESSION_CALLBACK) {onBound(repo)}
             mutable.value=State.Ready(current);initialized.complete(repo)
             return repo
         } catch(e:Exception) {

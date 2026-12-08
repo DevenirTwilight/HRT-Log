@@ -83,4 +83,25 @@ class RuntimeLibrarySessionTest {
         assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.library_change_committed),key.state.value)
     }
 
+    @Test fun scopeLookupAndInitializationCallbackHaveDifferentFailureCodes()=runBlocking {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val db=syntheticLibrary(Room.inMemoryDatabaseBuilder(context,NotesDatabase::class.java).allowMainThreadQueries().addCallback(SchemaGuards).build())
+        try {
+            val failure=IllegalStateException("synthetic private initialization detail")
+            val lookup=RuntimeLibrarySession(
+                NotesRepository(object:DatabaseAccess(context) {override fun get(space:Space):NotesDatabase {throw failure}}),
+                SavedStateHandle()
+            )
+            assertSame(failure,runCatching {lookup.initialize()}.exceptionOrNull())
+            assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_open_failed,"HRT-RT02-STATE"),lookup.state.value)
+
+            val source=NotesRepository(object:DatabaseAccess(context) {override fun get(space:Space)=db})
+            val callback=RuntimeLibrarySession(source,SavedStateHandle())
+            val callbackFailure=IllegalArgumentException("synthetic private callback detail")
+            assertSame(callbackFailure,runCatching {callback.initialize {throw callbackFailure}}.exceptionOrNull())
+            assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_open_failed,"HRT-RT03-ARGUMENT"),callback.state.value)
+            try {callback.currentRepository();fail("Initialization failure granted a repository")}catch(_:LibraryRequestRevoked){}
+        } finally {db.close()}
+    }
+
 }
