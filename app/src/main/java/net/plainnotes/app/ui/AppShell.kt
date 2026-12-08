@@ -77,7 +77,7 @@ class UiPrefs(context: Context) {
     val library by model.librarySession.collectAsStateWithLifecycle(context=kotlinx.coroutines.Dispatchers.Main.immediate)
     if(library !is net.plainnotes.app.runtime.RuntimeLibrarySession.State.Ready) {
         androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(24.dp).testTag("library-request-boundary"),
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("library-request-boundary"),
                 verticalArrangement=Arrangement.spacedBy(16.dp),horizontalAlignment=Alignment.Start) {
                 when(val status=library) {
                     net.plainnotes.app.runtime.RuntimeLibrarySession.State.Loading->{
@@ -86,6 +86,11 @@ class UiPrefs(context: Context) {
                     }
                     is net.plainnotes.app.runtime.RuntimeLibrarySession.State.Unavailable->{
                         Text(stringResource(status.message))
+                        status.diagnostic?.let { code ->
+                            androidx.compose.foundation.text.selection.SelectionContainer {
+                                Text(stringResource(R.string.storage_failure_code,code),Modifier.testTag("storage-failure-code"))
+                            }
+                        }
                         androidx.compose.material3.FilledTonalButton(onClick=onLibraryReopen) {Text(stringResource(R.string.library_scope_reopen))}
                     }
                     else->Unit

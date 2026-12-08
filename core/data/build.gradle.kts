@@ -3,7 +3,10 @@ android {
     namespace = "net.plainnotes.app.data"
     compileSdk = 37
     buildToolsVersion = "37.0.0"
+    buildFeatures { buildConfig = true }
     defaultConfig { minSdk = 26; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+    defaultConfig.buildConfigField("boolean", "OPEN_EXISTING_ROOT_ONLY",
+        (providers.gradleProperty("openExistingRootOnly").orNull == "true").toString())
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     testOptions {
         unitTests.isIncludeAndroidResources = true

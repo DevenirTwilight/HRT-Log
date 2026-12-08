@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_open_failed">无法打开原有加密数据。这不代表已确认密钥或数据丢失。请勿卸载、清除应用数据或重置密钥；可重新打开，使用原有存储重试。请保留现有备份。</string>
+    <string name="storage_device_locked">Android 报告凭据存储尚未解锁。请在重启后解锁设备，再重新打开 HRT Log。请勿清除应用数据。</string>
+    <string name="storage_failure_code">错误码：%1$s</string>
+</resources>

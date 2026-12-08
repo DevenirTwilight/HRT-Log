@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_open_failed">Impossible d’ouvrir les données chiffrées existantes. Cela ne prouve pas une perte de clé ou de données. Ne désinstallez pas l’application, n’effacez pas ses données et ne réinitialisez pas les clés. Rouvrez pour réessayer avec le stockage existant. Conservez vos sauvegardes.</string>
+    <string name="storage_device_locked">Android indique que le stockage des identifiants est verrouillé. Déverrouillez l’appareil après le redémarrage, puis rouvrez HRT Log. N’effacez pas les données de l’application.</string>
+    <string name="storage_failure_code">Code d’erreur : %1$s</string>
+</resources>

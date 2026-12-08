@@ -15,7 +15,7 @@ class RuntimeLibrarySession(private val source:NotesRepository,private val saved
     sealed interface State {
         data object Loading:State
         data class Ready(val scope:LibraryRequestScope):State
-        data class Unavailable(val message:Int):State
+        data class Unavailable(val message:Int,val diagnostic:String?=null):State
     }
     private val mutable=MutableStateFlow<State>(State.Loading)
     val state=mutable.asStateFlow()
@@ -29,21 +29,28 @@ class RuntimeLibrarySession(private val source:NotesRepository,private val saved
     fun checkRequest() {if(closed || !allowed)throw LibraryRequestRevoked()}
     suspend fun initialize(onBound:(NotesRepository)->Unit={}):NotesRepository {
         try {
-            val raw=runCatching {saved.get<ArrayList<String>>(SAVED_SCOPE)}.getOrNull()
-            val restored=LibraryRequestScope.decode(raw)
-            if((saved.contains(SAVED_SCOPE) && restored==null) || (saved.get<Boolean>(RESTORED)==true && restored==null)) {
-                invalidate(R.string.library_scope_unknown);throw LibraryScopeMismatch()
+            val restored=StorageOpenDiagnostic.at(StorageOpenStage.SESSION_STATE) {
+                val raw=runCatching {saved.get<ArrayList<String>>(SAVED_SCOPE)}.getOrNull()
+                val scope=LibraryRequestScope.decode(raw)
+                if((saved.contains(SAVED_SCOPE) && scope==null) || (saved.get<Boolean>(RESTORED)==true && scope==null)) {
+                    invalidate(R.string.library_scope_unknown);throw LibraryScopeMismatch()
+                }
+                scope
             }
-            val current=source.currentGenerationScope()
-            if(restored!=null && restored!=current)throw LibraryScopeMismatch()
-            checkRequest();frozen=current
-            val repo=source.forGeneration(current,::checkRequest).pinnedTo(Space.PRIMARY)
-            saved[SAVED_SCOPE]=current.encoded()
-            bound=repo;onBound(repo)
+            val current=StorageOpenDiagnostic.at(StorageOpenStage.SESSION_SOURCE) {source.currentGenerationScope()}
+            val repo=StorageOpenDiagnostic.at(StorageOpenStage.SESSION_STATE) {
+                if(restored!=null && restored!=current)throw LibraryScopeMismatch()
+                checkRequest();frozen=current
+                source.forGeneration(current,::checkRequest).pinnedTo(Space.PRIMARY).also {
+                    saved[SAVED_SCOPE]=current.encoded()
+                    bound=it
+                }
+            }
+            StorageOpenDiagnostic.at(StorageOpenStage.SESSION_CALLBACK) {onBound(repo)}
             mutable.value=State.Ready(current);initialized.complete(repo)
             return repo
         } catch(e:Exception) {
-            if(mutable.value !is State.Unavailable)invalidate(if(e is LibraryScopeMismatch)R.string.library_scope_changed else R.string.data_error)
+            if(mutable.value !is State.Unavailable)invalidateFailure(e)
             initialized.completeExceptionally(e);throw e
         }
     }
@@ -88,11 +95,20 @@ class RuntimeLibrarySession(private val source:NotesRepository,private val saved
     }
     fun pause() {allowed=false;hideSensitivePresentation();releaseProtected()}
     suspend fun resume() {initialized.await();verify();if(!closed)allowed=true}
-    fun invalidate(message:Int=R.string.library_scope_changed) {
+    /** Reopening is explicit and creates a new owner; diagnostics never grant access. */
+    fun invalidateFailure(cause:Exception) {
+        when(cause) {
+            is LibraryScopeMismatch->invalidate(R.string.library_scope_changed)
+            is LibraryRestorePending->invalidate(R.string.library_restore_pending)
+            is DataLockedException->invalidate(R.string.storage_device_locked)
+            else->invalidate(R.string.storage_open_failed,StorageOpenDiagnostic.code(cause))
+        }
+    }
+    fun invalidate(message:Int=R.string.library_scope_changed,diagnostic:String?=null) {
         closed=true;allowed=false;hideSensitivePresentation();releaseProtected()
         // A late suspended verify must not downgrade acknowledgement of a real COMMIT.
         // This only preserves its terminal explanation; permissions remain revoked.
-        mutable.update {old->if((old as? State.Unavailable)?.message==R.string.library_change_committed)old else State.Unavailable(message)}
+        mutable.update {old->if((old as? State.Unavailable)?.message==R.string.library_change_committed)old else State.Unavailable(message,diagnostic)}
     }
     fun close() {closed=true;allowed=false;hideSensitivePresentation();releaseProtected()}
     companion object {

@@ -1,0 +1,47 @@
+{
+  "baseline": "9c65883042b7d384aec4899e7900efa0325ef427",
+  "status": "USER_DATA_ACCESS_NOT_YET_RESTORED",
+  "local_tests": [
+    {
+      "suite": "net.plainnotes.app.data.StorageOpenDiagnosticTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "net.plainnotes.app.data.KeyBoundaryTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "net.plainnotes.app.RuntimeLibrarySessionTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "design_guard": {
+    "tests": 61,
+    "status": "PASS"
+  },
+  "native_new_tests": "PENDING remote API26/29/35",
+  "phone_reproduction": "NOT_RUN",
+  "same_phone_previously_opened": true,
+  "force_stop_resolved": false,
+  "production_source_sha256": {
+    "core/data/src/main/java/net/plainnotes/app/data/StorageOpenStage.kt": "8518aa1ff6c775ab3d22dd4a21057abaa61a10c4b0dc0c1a6c15044b6619447c",
+    "core/data/src/main/java/net/plainnotes/app/data/DatabaseAccess.kt": "27138753b18eadac286231dcb9823aff912f04f7f215abd2782b94b67798916b",
+    "core/data/src/main/java/net/plainnotes/app/data/LocalDatabaseKey.kt": "36f5f470e7cd65e42b1aa865fa35fbcea08b1b52431f993f9437a841f37207ac",
+    "app/src/main/java/net/plainnotes/app/runtime/RuntimeLibrarySession.kt": "731ec6db797528a3820a639342c52f52e6b25f6e6d3b1f5d1ad75a906b49f021",
+    "app/src/main/java/net/plainnotes/app/NotesViewModel.kt": "d650ad2cdf98636461675d3c820c063e8b8c1023bb9509a714c9e5eeaabe7e48",
+    "app/src/main/java/net/plainnotes/app/ui/AppShell.kt": "3bc04565b77634d42954f41eb5199fa43cf51d8de7a50c1f8a13d50a359730d3",
+    "core/data/src/main/java/net/plainnotes/app/data/LibraryRestoreCandidate.kt": "fbba81440958c20eb477af8a88d850b03498974c08ca56b88635c1c351b813f0"
+  },
+  "native_compile": "PASS in same 57s run (compileDebugAndroidTestKotlin; not device execution)",
+  "local_final_command_seconds": 57,
+  "unsigned_diagnostic_preview": "7b8bea3 release attempt deliberately canceled (exit 143) before signing/delivery, superseded by original-file and alias preservation guard; no delivered build45"
+}

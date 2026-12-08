@@ -48,7 +48,7 @@ data class EditMedication(val medication:MedicationEntity?,val profile:ProfileEn
     fun runtimeResumed() {runtimeVisible=true;runtimePause?.cancel();viewModelScope.launch {try {runtime.resume();refresh()}catch(e:CancellationException){throw e}catch(e:Exception){runtimeFailure(e)}}}
     private fun runtimeFailure(e:Exception) {
         if(e is LibraryScopeMismatch || e is KeyRecoveryRequired || e is DataLockedException) {
-            if(librarySession.value !is net.plainnotes.app.runtime.RuntimeLibrarySession.State.Unavailable)runtime.invalidate(if(e is LibraryScopeMismatch)R.string.library_scope_changed else R.string.data_error);editor.value=null;override.value=null;importedLink.value=null;notificationSlot.value=null
+            if(librarySession.value !is net.plainnotes.app.runtime.RuntimeLibrarySession.State.Unavailable)runtime.invalidateFailure(e);editor.value=null;override.value=null;importedLink.value=null;notificationSlot.value=null
             referenceController?.close();mutable.value=NotesState(error=R.string.library_scope_changed,loading=false);extra.value=ExtraState()
         }
     }
@@ -66,7 +66,7 @@ data class EditMedication(val medication:MedicationEntity?,val profile:ProfileEn
         runtime.repository()
         return reminders.mutate((librarySession.value as? net.plainnotes.app.runtime.RuntimeLibrarySession.State.Ready)?.scope ?: throw LibraryScopeMismatch(),permission=runtime::checkRequest,operation=block)
     }
-    private fun readFailure(cause:Exception) {runtimeFailure(cause); if(!readFailureShown){readFailureShown=true;mutable.value=mutable.value.copy(error=if(cause is KeyRecoveryRequired || cause is DataLockedException) R.string.data_error else if(cause is LibraryScopeMismatch)R.string.library_scope_changed else if(cause is LibraryRestorePending)R.string.library_restore_pending else R.string.operation_error,loading=false)} }
+    private fun readFailure(cause:Exception) {runtimeFailure(cause); if(!readFailureShown){readFailureShown=true;mutable.value=mutable.value.copy(error=if(cause is DataLockedException)R.string.storage_device_locked else if(cause is KeyRecoveryRequired)R.string.storage_open_failed else if(cause is LibraryScopeMismatch)R.string.library_scope_changed else if(cause is LibraryRestorePending)R.string.library_restore_pending else R.string.operation_error,loading=false)} }
     val notificationSlot=MutableStateFlow<Slot?>(null)
     fun libraryRequestRejected() {mutable.value=mutable.value.copy(error=R.string.library_scope_unknown)}
     fun notification(id:String,expected:LibraryRequestScope?=null)=viewModelScope.launch {

@@ -65,6 +65,66 @@ class EncryptionIntegrationTest {
         try{DatabaseAccess(context).get();fail("Recovery must be required")}catch(_:KeyRecoveryRequired){}
         assertArrayEquals(original,context.getDatabasePath("notes.db").readBytes())
     }
+    @Test fun missingDeviceAliasNeverOverwritesTheDatabaseOrWrappedKey() {
+        val access=DatabaseAccess(context);access.get();access.close(Space.PRIMARY)
+        val database=context.getDatabasePath("notes.db")
+        val wrapped=java.io.File(context.noBackupFilesDir,"key.wrap")
+        val originalDatabase=database.readBytes();val originalWrap=wrapped.readBytes()
+        val store=KeyStore.getInstance("AndroidKeyStore").apply {load(null)}
+        store.deleteEntry("notes.wrap") // Synthetic test key only, simulates an unavailable device key.
+        repeat(2) {
+            try {DatabaseAccess(context).get();fail("Missing device key must fail closed")}
+            catch(e:KeyRecoveryRequired) {assertEquals(StorageOpenStage.KEY_MISSING,e.stage)}
+            assertArrayEquals(originalDatabase,database.readBytes())
+            assertArrayEquals(originalWrap,wrapped.readBytes())
+            assertFalse(store.containsAlias("notes.wrap"))
+        }
+    }
+    @Test fun damagedWrappedKeyNeverTriggersKeyRegenerationOrDatabaseReplacement() {
+        val access=DatabaseAccess(context);access.get();access.close(Space.PRIMARY)
+        val database=context.getDatabasePath("notes.db")
+        val wrapped=java.io.File(context.noBackupFilesDir,"key.wrap")
+        val originalDatabase=database.readBytes()
+        val damaged=wrapped.readBytes().also {it[it.lastIndex]=(it.last().toInt() xor 1).toByte()}
+        wrapped.writeBytes(damaged)
+        repeat(2) {
+            try {DatabaseAccess(context).get();fail("Unauthenticated key must fail closed")}
+            catch(e:KeyRecoveryRequired) {assertEquals(StorageOpenStage.UNWRAP,e.stage)}
+            assertArrayEquals(originalDatabase,database.readBytes())
+            assertArrayEquals(damaged,wrapped.readBytes())
+            assertTrue(KeyStore.getInstance("AndroidKeyStore").apply {load(null)}.containsAlias("notes.wrap"))
+        }
+    }
+    @Test fun retainedDeviceKeyAndWrapNeverAuthorizeAnEmptyReplacement()=runBlocking {
+        val access=DatabaseAccess(context);val db=access.get()
+        db.dao().insertMedication(MedicationEntity(name="Synthetic retained original",molecule="OTHER",unit="MG",dose_per_intake=1.0,container_capacity=10.0,soon_alert_minutes=0,late_after_minutes=10,site_rotation=false,notifications_on=false,active=true,sort_order=0))
+        access.close(Space.PRIMARY)
+        val database=context.getDatabasePath("notes.db")
+        val wrapped=java.io.File(context.noBackupFilesDir,"key.wrap")
+        val heldDatabase=java.io.File(database.parentFile,"synthetic-held-encrypted.db")
+        val heldWrap=java.io.File(wrapped.parentFile,"synthetic-held.wrap")
+        val originalDatabase=database.readBytes();val originalWrap=wrapped.readBytes()
+        check(database.renameTo(heldDatabase))
+        try {
+            try {DatabaseAccess(context).get();fail("Retained wrap must refuse missing database")}
+            catch(e:KeyRecoveryRequired){assertEquals(StorageOpenStage.DATABASE_FILE_UNAVAILABLE,e.stage)}
+            assertFalse(database.exists());assertArrayEquals(originalWrap,wrapped.readBytes())
+            check(wrapped.renameTo(heldWrap))
+            try {
+                repeat(2) {
+                    try {DatabaseAccess(context).get();fail("Retained device key must not be overwritten")}
+                    catch(e:KeyRecoveryRequired){assertEquals(StorageOpenStage.KEY_ALREADY_PRESENT,e.stage)}
+                    assertFalse(database.exists());assertFalse(wrapped.exists())
+                    assertArrayEquals(originalDatabase,heldDatabase.readBytes());assertArrayEquals(originalWrap,heldWrap.readBytes())
+                }
+            } finally {check(heldWrap.renameTo(wrapped))}
+        } finally {check(heldDatabase.renameTo(database))}
+        // Reopening the exact originals proves the same non-exportable Keystore key
+        // survived the refused initialization, not merely that the alias name exists.
+        val reopened=DatabaseAccess(context)
+        try {assertEquals("Synthetic retained original",reopened.get().dao().medications().single().name)}
+        finally {reopened.close(Space.PRIMARY)}
+    }
     @Test fun notificationResolutionRejectsRescheduleAndCompletionIsIdempotent()=runBlocking {
         val access=DatabaseAccess(context);val repo=NotesRepository(access);val now=java.time.Instant.now()
         repo.saveMedication(MedicationEntity(name="Synthetic reminder",molecule="OTHER",unit="MG",dose_per_intake=2.0,container_capacity=10.0,soon_alert_minutes=0,late_after_minutes=10,site_rotation=false,notifications_on=true,active=true,sort_order=0),null,

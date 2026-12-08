@@ -20,7 +20,8 @@ import javax.inject.Singleton
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 class DataLockedException : IllegalStateException("Credential storage unavailable")
-class KeyRecoveryRequired(cause: Throwable? = null) : IllegalStateException("Encrypted data requires recovery",cause)
+class KeyRecoveryRequired(cause: Throwable? = null, val stage: StorageOpenStage = StorageOpenStage.UNKNOWN) :
+    IllegalStateException("Encrypted storage could not be opened",cause)
 
 /**
  * Encrypted HRT storage. DECOY is legacy storage retained for upgrade compatibility/explicit cleanup.
@@ -55,35 +56,53 @@ enum class Space(val file:String,val wrap:String,val alias:String) {
     internal val applicationContext: Context get() = context.applicationContext
     fun get(): NotesDatabase=get(current)
     @Synchronized open fun get(space:Space):NotesDatabase {
-        val root=legacyRoot(space)
+        val root=StorageOpenDiagnostic.at(StorageOpenStage.ROOT_PREPARE) {legacyRoot(space)}
         if(space!=Space.PRIMARY)return root
-        val rawRoot=root.openHelper.writableDatabase
-        val selected=LibraryAuthority.current(rawRoot) ?: return root
+        val selected=StorageOpenDiagnostic.at(StorageOpenStage.AUTHORITY_READ) {
+            LibraryAuthority.current(root.openHelper.writableDatabase)
+        } ?: return root
         // Routing is read-only: a child transaction may hold the root writer on another
         // Room thread. A setter here would wait for that writer and deadlock its parent.
         generations[selected.generation.toString()]?.let {connection->
-            if(connection.db.isOpen) {connection.context.checkCurrent();return connection.db}
+            if(connection.db.isOpen) {
+                StorageOpenDiagnostic.at(StorageOpenStage.GENERATION_DIRECTORY) {connection.context.checkCurrent()}
+                return connection.db
+            }
             connection.context.close();connection.key.fill(0);generations.remove(selected.generation.toString())
         }
-        val owned=LibraryGenerationContext.open(context,selected.generation,false,selected.device to selected.inode)
+        val owned=StorageOpenDiagnostic.at(StorageOpenStage.GENERATION_DIRECTORY) {
+            LibraryGenerationContext.open(context,selected.generation,false,selected.device to selected.inode)
+        }
         var key:ByteArray?=null;var database:NotesDatabase?=null
         try {
-            check(owned.getDatabasePath("notes.db").isFile) {"Active generation database missing"}
-            val password=LocalDatabaseKey(owned).open("notes.db","key.wrap",selected.alias,allowCreate=false).also {key=it}
-            val db=Room.databaseBuilder(owned,NotesDatabase::class.java,"notes.db")
-                .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-                .openHelperFactory(SupportOpenHelperFactory(password)).addMigrations(*allMigrations()).addCallback(SchemaGuards).build().also {database=it}
-            db.openHelper.writableDatabase.execSQL("PRAGMA synchronous=FULL")
-            val scope=AttachmentIdentity.current(db.openHelper.writableDatabase)
-            check(scope!=null) {"Missing current database namespace"}
-            // The immutable original restore identity must remain retained. Ordinary PNBAK1
-            // replacement may legitimately retire it and create a later CURRENT attachment scope.
-            db.openHelper.writableDatabase.query("SELECT 1 FROM attachment_store WHERE store_uuid=? AND record_epoch=?",arrayOf(selected.dataset,selected.epoch)).use {check(it.moveToFirst()) {"Active database origin mismatch"}}
-            owned.checkCurrent()
+            val password=StorageOpenDiagnostic.at(StorageOpenStage.GENERATION_DATABASE) {
+                check(owned.getDatabasePath("notes.db").isFile) {"Active generation database missing"}
+                LocalDatabaseKey(owned).open("notes.db","key.wrap",selected.alias,allowCreate=false).also {key=it}
+            }
+            val db=StorageOpenDiagnostic.at(StorageOpenStage.GENERATION_DATABASE) {
+                Room.databaseBuilder(owned,NotesDatabase::class.java,"notes.db")
+                    .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+                    .openHelperFactory(SupportOpenHelperFactory(password)).addMigrations(*allMigrations()).addCallback(SchemaGuards)
+                    .build().also {database=it;it.openHelper.writableDatabase.execSQL("PRAGMA synchronous=FULL")}
+            }
+            StorageOpenDiagnostic.at(StorageOpenStage.GENERATION_ORIGIN) {
+                val scope=AttachmentIdentity.current(db.openHelper.writableDatabase)
+                check(scope!=null) {"Missing current database namespace"}
+                // Ordinary PNBAK1 replacement may retire the original scope. Its identity must remain in the database.
+                db.openHelper.writableDatabase.query("SELECT 1 FROM attachment_store WHERE store_uuid=? AND record_epoch=?",arrayOf(selected.dataset,selected.epoch)).use {
+                    check(it.moveToFirst()) {"Active database origin mismatch"}
+                }
+            }
+            StorageOpenDiagnostic.at(StorageOpenStage.GENERATION_DIRECTORY) {owned.checkCurrent()}
             generations[selected.generation.toString()]=GenerationConnection(db,owned,password)
             register(db,root,selected.generation.toString(),owned,this)
             return db
-        } catch(e:Throwable) {try {database?.close()}finally {key?.fill(0);owned.close()};throw e}
+        } catch(e:Throwable) {
+            suppressCleanupFailure(e) {database?.close()}
+            key?.fill(0)
+            suppressCleanupFailure(e) {owned.close()}
+            throw e
+        }
     }
     @Synchronized internal fun legacyRoot(space:Space=Space.PRIMARY):NotesDatabase {
         if(!context.getSystemService(UserManager::class.java).isUserUnlocked) throw DataLockedException()
@@ -101,13 +120,19 @@ enum class Space(val file:String,val wrap:String,val alias:String) {
                 sql.beginTransaction()
                 try { AttachmentIdentity.initialize(sql,space==Space.PRIMARY);sql.setTransactionSuccessful() }
                 finally { sql.endTransaction() }
-            } catch(e:Exception) { db.close(); throw KeyRecoveryRequired(e) }
+            } catch(e:Exception) {
+                suppressCleanupFailure(e) {db.close()}
+                throw KeyRecoveryRequired(e,StorageOpenStage.DATABASE_OPEN)
+            }
             // SQLCipher 4.10 retains this array for every WAL connection. Clearing it here
             // makes later concurrent reads fail to decrypt the same database.
             instances[space]=db;passphrases[space]=passphrase
             if(space==Space.PRIMARY)register(db,db,"LEGACY",context,this)
             return db
         } catch(e:Throwable) { passphrase.fill(0); throw e }
+    }
+    private inline fun suppressCleanupFailure(failure:Throwable, close:()->Unit) {
+        try {close()} catch(cleanup:Throwable) {if(cleanup!==failure)failure.addSuppressed(cleanup)}
     }
     /** One root native transaction serializes the final authority switch with the ENTIRE
      * selected database transaction (including its commit). No untrusted callback selects a path. */
@@ -221,5 +246,7 @@ enum class Space(val file:String,val wrap:String,val alias:String) {
             runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(rootAlias(space)) }
         }
     }
-    private fun loadPassphrase(space:Space)=LocalDatabaseKey(context).open(space.file,space.wrap,rootAlias(space),freshAlias=deviceNamespace!=null)
+    private fun loadPassphrase(space:Space)=LocalDatabaseKey(context).open(
+        space.file,space.wrap,rootAlias(space),allowCreate=!BuildConfig.OPEN_EXISTING_ROOT_ONLY
+    )
 }

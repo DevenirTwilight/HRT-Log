@@ -60,4 +60,51 @@ class RuntimeLibrarySessionTest {
         assertFalse(touched)
     }
 
+    @Test fun openingFailureKeepsItsSafeStageAndNeverGrantsAccess()=runBlocking {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val failure=KeyRecoveryRequired(IllegalStateException("synthetic private SQL"),StorageOpenStage.DATABASE_OPEN)
+        val source=NotesRepository(object:DatabaseAccess(context) {override fun get(space:Space):NotesDatabase {throw failure}})
+        val session=RuntimeLibrarySession(source,SavedStateHandle())
+        try {session.initialize();fail("Opening must fail closed")}catch(actual:KeyRecoveryRequired){assertSame(failure,actual)}
+        assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_open_failed,"HRT-DB01-OTHER"),session.state.value)
+        try {session.currentRepository();fail("Failed initialization granted a repository")}catch(_:LibraryRequestRevoked){}
+    }
+    @Test fun onlyActualAndroidCredentialLockRequestsDeviceUnlock() {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val source=NotesRepository(object:DatabaseAccess(context) {override fun get(space:Space):NotesDatabase {error("No storage access required")}})
+        val locked=RuntimeLibrarySession(source,SavedStateHandle())
+        locked.invalidateFailure(DataLockedException())
+        assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_device_locked),locked.state.value)
+        val key=RuntimeLibrarySession(source,SavedStateHandle())
+        key.invalidateFailure(KeyRecoveryRequired(stage=StorageOpenStage.KEY_MISSING))
+        assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_open_failed,"HRT-KS02-OTHER"),key.state.value)
+        key.invalidate(R.string.library_change_committed)
+        key.invalidateFailure(KeyRecoveryRequired())
+        assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.library_change_committed),key.state.value)
+    }
+
+    @Test fun scopeLookupAndInitializationCallbackHaveDifferentFailureCodes()=runBlocking {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val db=syntheticLibrary(Room.inMemoryDatabaseBuilder(context,NotesDatabase::class.java).allowMainThreadQueries().addCallback(SchemaGuards).build())
+        try {
+            val failure=IllegalStateException("synthetic private initialization detail")
+            val lookup=RuntimeLibrarySession(
+                NotesRepository(object:DatabaseAccess(context) {override fun get(space:Space):NotesDatabase {throw failure}}),
+                SavedStateHandle()
+            )
+            val propagated=runCatching {lookup.initialize()}.exceptionOrNull()
+            assertTrue(propagated is IllegalStateException)
+            // Coroutine stack-trace recovery may return a copy with the original as its cause.
+            if(propagated!==failure)assertSame(failure,propagated?.cause)
+            assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_open_failed,"HRT-RT02-STATE"),lookup.state.value)
+
+            val source=NotesRepository(object:DatabaseAccess(context) {override fun get(space:Space)=db})
+            val callback=RuntimeLibrarySession(source,SavedStateHandle())
+            val callbackFailure=IllegalArgumentException("synthetic private callback detail")
+            assertSame(callbackFailure,runCatching {callback.initialize {throw callbackFailure}}.exceptionOrNull())
+            assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_open_failed,"HRT-RT03-ARGUMENT"),callback.state.value)
+            try {callback.currentRepository();fail("Initialization failure granted a repository")}catch(_:LibraryRequestRevoked){}
+        } finally {db.close()}
+    }
+
 }

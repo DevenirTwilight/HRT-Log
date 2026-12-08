@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="net.plainnotes.app.data.KeyBoundaryTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-08T21:37:49.879Z" hostname="40de8071652f" time="3.432">
+  <properties/>
+  <testcase name="retainedWrapWithoutDatabaseNeverCreatesAnEmptyReplacement" classname="net.plainnotes.app.data.KeyBoundaryTest" time="2.876"/>
+  <testcase name="existingDatabaseWithoutKeyIsNeverReplaced" classname="net.plainnotes.app.data.KeyBoundaryTest" time="0.085"/>
+  <testcase name="lockedBootCannotOpenCredentialDatabase" classname="net.plainnotes.app.data.KeyBoundaryTest" time="0.039"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
