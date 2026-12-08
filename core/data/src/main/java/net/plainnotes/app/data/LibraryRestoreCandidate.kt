@@ -14,7 +14,7 @@ internal object LibraryRestoreCandidate {
         var candidateDb:NotesDatabase?=null;var directory:LibraryGenerationContext?=null;var password:ByteArray?=null
         try {
             val owned=LibraryGenerationContext.open(context,ns.generation,true).also {directory=it}
-            val key=LocalDatabaseKey(owned).open("notes.db","key.wrap",owned.databaseAlias,freshAlias=true).also {password=it}
+            val key=LocalDatabaseKey(owned).open("notes.db","key.wrap",owned.databaseAlias).also {password=it}
             val db=open(owned,key).also {candidateDb=it}
             onDirectory(owned)
             BackupJsonReader.indexed(records.copyOf(),checkCurrent).use {source->db.runInTransaction {

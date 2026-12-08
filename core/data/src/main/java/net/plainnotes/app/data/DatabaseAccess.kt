@@ -222,5 +222,5 @@ enum class Space(val file:String,val wrap:String,val alias:String) {
             runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(rootAlias(space)) }
         }
     }
-    private fun loadPassphrase(space:Space)=LocalDatabaseKey(context).open(space.file,space.wrap,rootAlias(space),freshAlias=deviceNamespace!=null)
+    private fun loadPassphrase(space:Space)=LocalDatabaseKey(context).open(space.file,space.wrap,rootAlias(space))
 }

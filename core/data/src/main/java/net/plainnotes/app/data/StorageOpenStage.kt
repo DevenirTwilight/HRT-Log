@@ -5,9 +5,9 @@ package net.plainnotes.app.data
  * No trusted-state cache and no change to the on-disk key or database format.
  */
 enum class StorageOpenStage(val code:String) {
-    UNKNOWN("ST00"), KEYSTORE_READ("KS01"), KEY_MISSING("KS02"),
+    UNKNOWN("ST00"), KEYSTORE_READ("KS01"), KEY_MISSING("KS02"), KEY_ALREADY_PRESENT("KS03"),
     WRAP_READ("KW01"), WRAP_FORMAT("KW02"), UNWRAP("KW03"), WRAP_MISSING("KW04"),
-    DATABASE_OPEN("DB01")
+    DATABASE_OPEN("DB01"), DATABASE_FILE_UNAVAILABLE("DB02")
 }
 
 object StorageOpenDiagnostic {
