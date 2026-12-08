@@ -20,7 +20,8 @@ import javax.inject.Singleton
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 class DataLockedException : IllegalStateException("Credential storage unavailable")
-class KeyRecoveryRequired(cause: Throwable? = null) : IllegalStateException("Encrypted data requires recovery",cause)
+class KeyRecoveryRequired(cause: Throwable? = null, val stage: StorageOpenStage = StorageOpenStage.UNKNOWN) :
+    IllegalStateException("Encrypted storage could not be opened",cause)
 
 /**
  * Encrypted HRT storage. DECOY is legacy storage retained for upgrade compatibility/explicit cleanup.
@@ -101,7 +102,7 @@ enum class Space(val file:String,val wrap:String,val alias:String) {
                 sql.beginTransaction()
                 try { AttachmentIdentity.initialize(sql,space==Space.PRIMARY);sql.setTransactionSuccessful() }
                 finally { sql.endTransaction() }
-            } catch(e:Exception) { db.close(); throw KeyRecoveryRequired(e) }
+            } catch(e:Exception) { db.close(); throw KeyRecoveryRequired(e, StorageOpenStage.DATABASE_OPEN) }
             // SQLCipher 4.10 retains this array for every WAL connection. Clearing it here
             // makes later concurrent reads fail to decrypt the same database.
             instances[space]=db;passphrases[space]=passphrase

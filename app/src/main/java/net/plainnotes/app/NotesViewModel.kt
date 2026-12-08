@@ -48,7 +48,7 @@ data class EditMedication(val medication:MedicationEntity?,val profile:ProfileEn
     fun runtimeResumed() {runtimeVisible=true;runtimePause?.cancel();viewModelScope.launch {try {runtime.resume();refresh()}catch(e:CancellationException){throw e}catch(e:Exception){runtimeFailure(e)}}}
     private fun runtimeFailure(e:Exception) {
         if(e is LibraryScopeMismatch || e is KeyRecoveryRequired || e is DataLockedException) {
-            if(librarySession.value !is net.plainnotes.app.runtime.RuntimeLibrarySession.State.Unavailable)runtime.invalidate(if(e is LibraryScopeMismatch)R.string.library_scope_changed else R.string.data_error);editor.value=null;override.value=null;importedLink.value=null;notificationSlot.value=null
+            if(librarySession.value !is net.plainnotes.app.runtime.RuntimeLibrarySession.State.Unavailable)runtime.invalidateFailure(e);editor.value=null;override.value=null;importedLink.value=null;notificationSlot.value=null
             referenceController?.close();mutable.value=NotesState(error=R.string.library_scope_changed,loading=false);extra.value=ExtraState()
         }
     }

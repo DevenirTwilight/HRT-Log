@@ -60,4 +60,27 @@ class RuntimeLibrarySessionTest {
         assertFalse(touched)
     }
 
+    @Test fun openingFailureKeepsItsSafeStageAndNeverGrantsAccess()=runBlocking {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val failure=KeyRecoveryRequired(IllegalStateException("synthetic private SQL"),StorageOpenStage.DATABASE_OPEN)
+        val source=NotesRepository(object:DatabaseAccess(context) {override fun get(space:Space):NotesDatabase {throw failure}})
+        val session=RuntimeLibrarySession(source,SavedStateHandle())
+        try {session.initialize();fail("Opening must fail closed")}catch(actual:KeyRecoveryRequired){assertSame(failure,actual)}
+        assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_open_failed,"HRT-DB01-OTHER"),session.state.value)
+        try {session.currentRepository();fail("Failed initialization granted a repository")}catch(_:LibraryRequestRevoked){}
+    }
+    @Test fun onlyActualAndroidCredentialLockRequestsDeviceUnlock() {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val source=NotesRepository(object:DatabaseAccess(context) {override fun get(space:Space):NotesDatabase {error("No storage access required")}})
+        val locked=RuntimeLibrarySession(source,SavedStateHandle())
+        locked.invalidateFailure(DataLockedException())
+        assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_device_locked),locked.state.value)
+        val key=RuntimeLibrarySession(source,SavedStateHandle())
+        key.invalidateFailure(KeyRecoveryRequired(stage=StorageOpenStage.KEY_MISSING))
+        assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_open_failed,"HRT-KS02-OTHER"),key.state.value)
+        key.invalidate(R.string.library_change_committed)
+        key.invalidateFailure(KeyRecoveryRequired())
+        assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.library_change_committed),key.state.value)
+    }
+
 }

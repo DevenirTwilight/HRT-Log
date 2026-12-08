@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_open_failed">The existing encrypted data could not be opened. This does not establish that the key or data is lost. Do not uninstall, clear app data or reset keys. Reopen to retry using the existing storage. Keep your backups.</string>
+    <string name="storage_device_locked">Android reports that credential storage is locked. Unlock the device after restarting, then reopen HRT Log. Do not clear app data.</string>
+    <string name="storage_failure_code">Error code: %1$s</string>
+</resources>
