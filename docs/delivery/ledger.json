@@ -272,6 +272,19 @@
       "signing_cert_sha256": "989ba04532e4c3ec11c2de989d5b1905cf67bdc6c449361293ef62b8a59379b1",
       "file_name": "HRT-Log-build45-diagnostic.apk",
       "channel": "windows-usb-private-diagnostic"
+    },
+    {
+      "date": "2026-12-08T23:38:47Z",
+      "version_code": 46,
+      "version_name": "0.2.0-storage-check-2",
+      "application_id": "net.plainnotes.app",
+      "source_sha": "ff0813a65f9c520d849f69a6c86aaca14ff00f44",
+      "source_origin": "git",
+      "source_dirty": false,
+      "apk_sha256": "7290a1acd1db6635067d39b2a280b7dd79f150fdb36abea006603d73231474b7",
+      "signing_cert_sha256": "989ba04532e4c3ec11c2de989d5b1905cf67bdc6c449361293ef62b8a59379b1",
+      "file_name": "HRT-Log-build46-diagnostic.apk",
+      "channel": "windows-usb-private-diagnostic"
     }
   ]
 }

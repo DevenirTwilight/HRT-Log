@@ -92,7 +92,10 @@ class RuntimeLibrarySessionTest {
                 NotesRepository(object:DatabaseAccess(context) {override fun get(space:Space):NotesDatabase {throw failure}}),
                 SavedStateHandle()
             )
-            assertSame(failure,runCatching {lookup.initialize()}.exceptionOrNull())
+            val propagated=runCatching {lookup.initialize()}.exceptionOrNull()
+            assertTrue(propagated is IllegalStateException)
+            // Coroutine stack-trace recovery may return a copy with the original as its cause.
+            if(propagated!==failure)assertSame(failure,propagated?.cause)
             assertEquals(RuntimeLibrarySession.State.Unavailable(R.string.storage_open_failed,"HRT-RT02-STATE"),lookup.state.value)
 
             val source=NotesRepository(object:DatabaseAccess(context) {override fun get(space:Space)=db})

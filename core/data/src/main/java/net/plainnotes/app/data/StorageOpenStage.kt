@@ -42,10 +42,10 @@ object StorageOpenDiagnostic {
         repeat(8) {
             val cause=current ?: return@repeat
             if(cause is KeyRecoveryRequired && stage==StorageOpenStage.UNKNOWN)stage=cause.stage
-            if(fallback==StorageOpenStage.UNKNOWN)
-                fallback=cause.suppressed.firstNotNullOfOrNull {it as? StageMarker}?.stage ?: StorageOpenStage.UNKNOWN
+            // Coroutine stack-trace recovery can wrap the original, already-tagged exception.
+            fallback=cause.suppressed.firstNotNullOfOrNull {it as? StageMarker}?.stage ?: fallback
             // Allowlisted exception classes only; never render cause.message or toString().
-            val known=when(cause.javaClass.name) {
+            val known=if(cause is GenerationDirectoryRejected)cause.reason.name else when(cause.javaClass.name) {
                 "javax.crypto.AEADBadTagException"->"TAG"
                 "android.security.keystore.KeyPermanentlyInvalidatedException"->"INVALIDATED"
                 "android.security.keystore.UserNotAuthenticatedException"->"AUTH"

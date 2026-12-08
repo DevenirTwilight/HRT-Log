@@ -46,4 +46,32 @@ class StorageOpenDiagnosticTest {
         assertSame(failure,actual)
         assertEquals("HRT-KW03-TAG",StorageOpenDiagnostic.code(failure))
     }
+
+    @Test fun aRecoveredExceptionRetainsTheOriginalDiagnosticStage() {
+        val original=runCatching {
+            StorageOpenDiagnostic.at(StorageOpenStage.GENERATION_DIRECTORY) {error("synthetic original")}
+        }.exceptionOrNull()!!
+        val recovered=IllegalStateException("synthetic recovery",original)
+        runCatching {StorageOpenDiagnostic.at(StorageOpenStage.SESSION_SOURCE) {throw recovered}}
+        assertEquals("HRT-LG01-STATE",StorageOpenDiagnostic.code(recovered))
+    }
+
+    @Test fun deviceAndInodeMismatchesRemainRejectedWithSeparateFixedReasons() {
+        fun diagnostic(device:Boolean,inode:Boolean,recorded:Boolean):String {
+            val failure=runCatching {
+                StorageOpenDiagnostic.at(StorageOpenStage.GENERATION_DIRECTORY) {
+                    LibraryGenerationContext.requireIdentity(device,inode,recorded)
+                }
+            }.exceptionOrNull() ?: error("A changed identity was accepted")
+            return StorageOpenDiagnostic.code(failure)
+        }
+
+        LibraryGenerationContext.requireIdentity(deviceMatches=true,inodeMatches=true,recorded=true)
+        assertEquals("HRT-LG01-RECORDED_DEVICE",diagnostic(device=false,inode=true,recorded=true))
+        assertEquals("HRT-LG01-RECORDED_INODE",diagnostic(device=true,inode=false,recorded=true))
+        assertEquals("HRT-LG01-RECORDED_BOTH",diagnostic(device=false,inode=false,recorded=true))
+        assertEquals("HRT-LG01-HELD_DEVICE",diagnostic(device=false,inode=true,recorded=false))
+        assertEquals("HRT-LG01-HELD_INODE",diagnostic(device=true,inode=false,recorded=false))
+        assertEquals("HRT-LG01-HELD_BOTH",diagnostic(device=false,inode=false,recorded=false))
+    }
 }
