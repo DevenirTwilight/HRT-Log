@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="net.plainnotes.app.RuntimeLibrarySessionTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-08T21:28:11.670Z" hostname="40de8071652f" time="5.178">
+  <properties/>
+  <testcase name="restoredUnknownDraftRefusesBeforeReadingOrBindingANewLibrary" classname="net.plainnotes.app.RuntimeLibrarySessionTest" time="2.184"/>
+  <testcase name="openingFailureKeepsItsSafeStageAndNeverGrantsAccess" classname="net.plainnotes.app.RuntimeLibrarySessionTest" time="0.065"/>
+  <testcase name="screenAndSavedDraftKeepOldIdentityWhileExplicitFreshOwnerCanUseNewLibrary" classname="net.plainnotes.app.RuntimeLibrarySessionTest" time="2.562"/>
+  <testcase name="committedReplacementRemainsTerminalWhenOldVerificationArrivesLate" classname="net.plainnotes.app.RuntimeLibrarySessionTest" time="0.042"/>
+  <testcase name="onlyActualAndroidCredentialLockRequestsDeviceUnlock" classname="net.plainnotes.app.RuntimeLibrarySessionTest" time="0.035"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
