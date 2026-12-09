@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicLong
 /** UI request state only. The sole persisted value is a neutral operation UUID for read-only reconciliation. */
 internal class MedicalLibraryTransferController(private val gateway:MedicalLibraryGateway,private val scope:CoroutineScope,private val saved:SavedStateHandle):AutoCloseable {
     enum class Mode { EXPORT, RESTORE }
-    enum class Phase { IDLE, PICKING, PASSWORD, WORKING, REVIEW, RESTORING, EXPORTED, RESTORED, UNKNOWN, CHECKED, FAILED, CANCELLED, REVOKED }
+    enum class Phase { IDLE, PICKING, PASSWORD, RECOVERY_KEY_PICKING, WORKING, REVIEW, RESTORING, EXPORTED, RESTORED, UNKNOWN, CHECKED, FAILED, CANCELLED, REVOKED }
     data class State(val phase:Phase=Phase.IDLE,val mode:Mode?=null,val prepared:MedicalLibraryGateway.Prepared?=null,
         val receipt:MedicalLibraryTransfer.Committed?=null,val status:MedicalLibraryTransfer.Status?=null,val revoked:Boolean=false)
     private fun operation():UUID?=saved.get<String>(OPERATION)?.let {runCatching {UUID.fromString(it)}.getOrNull()}
@@ -33,7 +33,7 @@ internal class MedicalLibraryTransferController(private val gateway:MedicalLibra
     }
     private val revocation=try {gateway.onRevoked {if(!closed)revoke()}}catch(t:Throwable) {hidden.close();throw t}
     fun choose(mode:Mode):Intent? {
-        if(closed || state.value.revoked || state.value.phase in setOf(Phase.PICKING,Phase.PASSWORD,Phase.WORKING,Phase.REVIEW,Phase.RESTORING,Phase.UNKNOWN))return null
+        if(closed || state.value.revoked || state.value.phase in setOf(Phase.PICKING,Phase.PASSWORD,Phase.RECOVERY_KEY_PICKING,Phase.WORKING,Phase.REVIEW,Phase.RESTORING,Phase.UNKNOWN))return null
         if(operation()!=null) {
             val fact=state.value.status
             if(state.value.phase!=Phase.RESTORED && !(state.value.phase==Phase.CHECKED && (fact==null || fact.committed || fact.phase=="ABORTED")))return null
@@ -58,6 +58,18 @@ internal class MedicalLibraryTransferController(private val gateway:MedicalLibra
         protectionSource=null
         uri=selected;mutable.update {it.copy(phase=Phase.PASSWORD)}
     }
+    /** A system picker may hide the page before any recovery credential has been read. */
+    fun beginRecoveryKeyPicker():Boolean {
+        val current=state.value
+        if(closed || current.revoked || current.phase!=Phase.PASSWORD || current.mode!=Mode.RESTORE)return false
+        mutable.value=current.copy(phase=Phase.RECOVERY_KEY_PICKING)
+        return true
+    }
+
+    fun endRecoveryKeyPicker() {
+        mutable.update {if(it.phase==Phase.RECOVERY_KEY_PICKING)it.copy(phase=Phase.PASSWORD) else it}
+    }
+
     fun password(password:CharArray) {
         val selected=uri
         if(closed || state.value.revoked || state.value.phase!=Phase.PASSWORD || selected==null) {password.fill('\u0000');return}

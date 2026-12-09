@@ -67,6 +67,27 @@ class MedicalLibraryTransferControllerTest {
         c.choose(Mode.RESTORE);f.revoked?.invoke();c.picked(picked);c.password("SYNTHETIC password".toCharArray())
         assertEquals(0,f.reads);assertEquals(Phase.REVOKED,c.state.value.phase);c.close()
     }
+    @Test fun recoveryKeyPickerSurvivesItsOwnPauseAndStillRequiresRestoreConfirmation() {
+        val f=Fake();val c=c(f)
+        c.choose(Mode.RESTORE);c.picked(picked)
+        assertTrue(c.beginRecoveryKeyPicker())
+        f.hidden?.invoke()
+        assertEquals(Phase.RECOVERY_KEY_PICKING,c.state.value.phase)
+        assertNull(c.choose(Mode.EXPORT))
+        assertEquals(0,f.reads)
+        c.endRecoveryKeyPicker()
+        c.password("SYNTHETIC generated key".toCharArray())
+        assertEquals(Phase.REVIEW,c.state.value.phase)
+        assertEquals(1,f.reads);assertEquals(0,f.restores)
+        c.cancel()
+        c.choose(Mode.RESTORE);c.picked(picked)
+        assertTrue(c.beginRecoveryKeyPicker())
+        f.revoked?.invoke();c.endRecoveryKeyPicker()
+        c.password("SYNTHETIC stale key".toCharArray())
+        assertEquals(Phase.REVOKED,c.state.value.phase)
+        assertEquals(1,f.reads);assertEquals(0,f.restores);c.close()
+    }
+
     @Test fun cancelledScopeBeforeDispatchStillErasesOwnedPassword() {
         val f=Fake();val job=SupervisorJob();job.cancel()
         val c=MedicalLibraryTransferController(f,CoroutineScope(job+Dispatchers.Unconfined),SavedStateHandle())

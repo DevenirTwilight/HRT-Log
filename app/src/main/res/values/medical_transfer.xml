@@ -20,6 +20,6 @@
     <string name="med_transfer_failed">Unable to complete. Password, format, corruption, authorization or storage may be the cause. No restore success is confirmed; an output file may be incomplete.</string>
     <string name="med_transfer_cancelled">Cancelled. An export file may be incomplete; no restore success is implied.</string>
     <string name="med_transfer_revoked">Access ended. Reopen after authorization; no file is reopened automatically.</string>
-    <string name="med_transfer_password_note">This password protects a portable medical archive. It is not the app PIN. It is never saved; keep a separate copy.</string>
+    <string name="med_transfer_password_note">Use a recovery key or a backup password. Keep the chosen key file or password somewhere safe.</string>
     <string name="med_transfer_backup_first">Back up current data first; then select the restore file again</string>
 </resources>

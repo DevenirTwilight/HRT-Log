@@ -18,7 +18,7 @@ class BackupCompletionAndroidTest {
     private fun text(id:Int)=ui.activity.getString(id)
     @Test fun pickerCancellationDoesNotAskForPasswordOrRecordSuccess(){
         SyntheticPicker.result(Intent.ACTION_CREATE_DOCUMENT,null){ui.onNodeWithText(text(R.string.backup_export)).performScrollTo().performClick()}
-        ui.onNodeWithText(text(R.string.backup_password_note)).assertDoesNotExist()
+        ui.onNodeWithText(text(R.string.backup_password_option_note)).assertDoesNotExist()
         assertNull(ui.activity.model.backupHistory.state.value.lastExport)
         assertTrue(ui.activity.model.dataJob.value is NotesViewModel.DataJob.Idle)
     }
@@ -46,7 +46,7 @@ class BackupCompletionAndroidTest {
             SyntheticPicker.result(Intent.ACTION_CREATE_DOCUMENT,Uri.fromFile(file)){ui.onNodeWithText(text(R.string.backup_export)).performScrollTo().performClick()}
             ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("synthetic-only-password")
             ui.activityRule.scenario.recreate()
-            ui.onNodeWithText(text(R.string.backup_password_note)).assertDoesNotExist()
+            ui.onNodeWithText(text(R.string.backup_password_option_note)).assertDoesNotExist()
             assertNull(ui.activity.model.backupHistory.state.value.lastExport)
             assertTrue(ui.activity.model.dataJob.value is NotesViewModel.DataJob.Idle)
         }finally{file.delete()}

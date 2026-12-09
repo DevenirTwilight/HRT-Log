@@ -67,6 +67,7 @@ class MedicalLibraryTransfer internal constructor(private val access:DatabaseAcc
                 else LibraryCollectionRestore(access).restore(origin,cap,operation,requireNotNull(second)).let {Committed(it.operation,it.activeGeneration,it.libraries)}
             // No refresh/current-scope check after the authority COMMIT: this receipt is a fact.
             committedReceipt=receipt
+            if(AutomaticBackup(access.applicationContext).enabled)AutomaticBackup.wake()
             receipt
         }
         override fun close() {if(closed.compareAndSet(false,true))try {first?.close()}finally {second?.close()}}

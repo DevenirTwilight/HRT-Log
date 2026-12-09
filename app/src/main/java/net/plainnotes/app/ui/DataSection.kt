@@ -24,10 +24,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.plainnotes.app.NotesViewModel
 import net.plainnotes.app.R
+import net.plainnotes.app.security.Session
 import net.plainnotes.app.security.launchPicker
 import net.plainnotes.app.importer.TmExport
 import net.plainnotes.app.importer.TransMemo
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import net.plainnotes.app.AutomaticBackupWorker
+import net.plainnotes.app.data.AutomaticBackup
+import net.plainnotes.app.data.BackupRecoveryKey
 
 @Composable fun DataSection(model: NotesViewModel, scheduleTexts: Map<Long, String>,onLibraryReopen:()->Unit={}) {
     var medicalBackupOpen by remember {mutableStateOf(false)}
@@ -85,11 +92,12 @@ import java.time.LocalDate
             catch(_:Exception) {awaitingImportPicker=false;importScope=null;model.dataJob.value=NotesViewModel.DataJob.Failed(R.string.operation_error)}
         }
         if(job is NotesViewModel.DataJob.ImportCancelled)Text(stringResource(R.string.import_cancelled),style=MaterialTheme.typography.bodySmall)
-        DataRow(Icons.Outlined.Lock, stringResource(R.string.backup_export), stringResource(R.string.backup_export_desc)) {
+        DataRow(Icons.Outlined.Lock, stringResource(R.string.backup_export), stringResource(R.string.backup_encrypted_records_desc)) {
             awaitingBackupPicker=true
             try{backupLauncher.launchPicker("notes-${LocalDate.now()}.pnbak")}
             catch(_:Exception){awaitingBackupPicker=false;model.dataJob.value=NotesViewModel.DataJob.Failed(R.string.operation_error)}
         }
+        AutomaticBackupSettings()
         BackupStatus(model.backupHistory)
         DataRow(Icons.Outlined.SettingsBackupRestore, stringResource(R.string.backup_restore), stringResource(R.string.backup_restore_desc)) {
             awaitingRestorePicker=true
@@ -102,7 +110,7 @@ import java.time.LocalDate
         DataRow(Icons.Outlined.DeleteForever, stringResource(R.string.wipe), stringResource(R.string.wipe_desc), danger = true) { wipe = true }
     }
 
-    backupUri?.let { uri -> PasswordDialog(stringResource(R.string.backup_export),stringResource(R.string.backup_password_note),confirm=true,{backupUri=null}) { pw ->
+    backupUri?.let { uri -> PasswordDialog(stringResource(R.string.backup_export),stringResource(R.string.backup_password_option_note),true,{backupUri=null},recoveryKey=true) { pw ->
         if(backupUri==uri){backupUri=null;model.exportBackup(uri,pw)}else pw.fill('\u0000')
     } }
     when(val stage=restore.stage) {
@@ -111,10 +119,10 @@ import java.time.LocalDate
             try{protectionBackupLauncher.launchPicker("notes-${LocalDate.now()}.pnbak")}
             catch(_:Exception){restore.pickerFailed()}
         },restore::continueRestore)
-        is net.plainnotes.app.privacy.RestoreProtection.Stage.BackupPassword->PasswordDialog(stringResource(R.string.backup_export),stringResource(R.string.backup_password_note),true,restore::cancelPassword) { pw ->
+        is net.plainnotes.app.privacy.RestoreProtection.Stage.BackupPassword->PasswordDialog(stringResource(R.string.backup_export),stringResource(R.string.backup_password_option_note),true,restore::cancelPassword,recoveryKey=true) { pw ->
             if(restore.beginBackup(stage.source,stage.target)){model.clearDataJob();model.exportBackup(stage.target,pw)}else pw.fill('\u0000')
         }
-        is net.plainnotes.app.privacy.RestoreProtection.Stage.RestorePassword->PasswordDialog(stringResource(R.string.backup_restore),stringResource(R.string.backup_restore_warning),false,restore::cancelPassword) { pw ->
+        is net.plainnotes.app.privacy.RestoreProtection.Stage.RestorePassword->PasswordDialog(stringResource(R.string.backup_restore),stringResource(R.string.backup_restore_warning),false,restore::cancelPassword,recoveryKey=true) { pw ->
             val source=restore.takeRestore(stage.source)
             if(source!=null)model.restoreBackup(source,pw)else pw.fill('\u0000')
         }
@@ -173,6 +181,70 @@ import java.time.LocalDate
     }
 }
 
+@Composable private fun AutomaticBackupSettings() {
+    val context=LocalContext.current
+    val backup=remember(context) {AutomaticBackup(context)}
+    val keys=remember(context) {BackupRecoveryKey(context)}
+    val scope=rememberMainThreadScope()
+    var enabled by remember {mutableStateOf(backup.enabled)}
+    var keyAvailable by remember {mutableStateOf(keys.available)}
+    var opened by remember {mutableStateOf(false)}
+    var busy by remember {mutableStateOf(false)}
+    var failed by remember {mutableStateOf(false)}
+    var pickerOwner by remember {mutableStateOf<Session.Authorization?>(null)}
+    fun acceptsResult():Boolean {
+        val owner=pickerOwner
+        pickerOwner=null
+        owner?.generation?.let(Session::consumePicker)
+        return owner!=null && Session.authorization.value==owner
+    }
+    DisposableEffect(Unit) {onDispose {pickerOwner?.generation?.let(Session::consumePicker)}}
+    fun update(operation:()->Unit) {
+        failed=false
+        busy=true
+        scope.launch {
+            try {
+                computeOffMain(Dispatchers.IO) {operation()}
+                enabled=backup.enabled
+                keyAvailable=keys.available
+            } catch(e:CancellationException) {
+                throw e
+            } catch(_:Exception) {
+                failed=true
+            } finally {
+                busy=false
+            }
+        }
+    }
+    val keyPicker=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if(acceptsResult() && uri?.scheme=="content")update {keys.save(uri)}
+    }
+    val folderPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if(acceptsResult() && uri?.scheme=="content")update {backup.enable(uri);AutomaticBackupWorker.enqueue(context)}
+    }
+    DataRow(Icons.Outlined.Backup,stringResource(R.string.auto_backup_title),
+        stringResource(if(enabled)R.string.auto_backup_on else R.string.auto_backup_off)) {
+        opened=true
+    }
+    if(opened)AlertDialog(onDismissRequest={if(!busy)opened=false},
+        title={Text(stringResource(R.string.auto_backup_title))},
+        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.auto_backup_scope,AutomaticBackup.KEEP_LATEST))
+            Text(stringResource(R.string.backup_recovery_key_note))
+            OutlinedButton(enabled=!busy,onClick={
+                pickerOwner=Session.authorization.value
+                try {keyPicker.launchPicker("notes-recovery.pnkey")} catch(_:Exception){pickerOwner=null;failed=true}
+            }) {Text(stringResource(R.string.backup_save_key))}
+            Button(enabled=keyAvailable && !busy,onClick={
+                pickerOwner=Session.authorization.value
+                try {folderPicker.launchPicker(null)} catch(_:Exception){pickerOwner=null;failed=true}
+            }) {Text(stringResource(R.string.auto_backup_folder))}
+            if(enabled)TextButton(enabled=!busy,onClick={update(backup::disable)}) {Text(stringResource(R.string.auto_backup_disable))}
+            if(failed)Text(stringResource(R.string.operation_error))
+        }},
+        confirmButton={TextButton(enabled=!busy,onClick={opened=false}) {Text(stringResource(R.string.ok))}})
+}
+
 @Composable private fun DataRow(icon: ImageVector, title: String, desc: String, danger: Boolean = false, onClick: () -> Unit) {
     val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Surface(onClick = onClick, color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.small) {
@@ -183,12 +255,13 @@ import java.time.LocalDate
     }
 }
 
-@Composable fun PasswordDialog(title: String, note: String, confirm: Boolean, onDismiss: () -> Unit, onOk: (CharArray) -> Unit) {
+@Composable fun PasswordDialog(title: String, note: String, confirm: Boolean, onDismiss: () -> Unit, recoveryKey: Boolean = false, onOk: (CharArray) -> Unit) {
     var pw by remember { mutableStateOf("") }; var pw2 by remember { mutableStateOf("") }
     val ok = pw.length >= 8 && (!confirm || pw == pw2)
     AlertDialog(onDismissRequest = onDismiss, icon = { Icon(Icons.Outlined.Lock, null) }, title = { Text(title) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(note, style = MaterialTheme.typography.bodySmall)
+            if(recoveryKey)BackupRecoveryKeyAction(confirm,onKey=onOk)
             OutlinedTextField(pw, { pw = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.backup_password)) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 supportingText = { Text(stringResource(R.string.backup_password_min)) })
