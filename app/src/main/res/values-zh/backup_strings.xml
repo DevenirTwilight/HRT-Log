@@ -1,0 +1,13 @@
+<resources>
+    <string name="auto_backup_title">自动备份</string>
+    <string name="auto_backup_on">已开启</string>
+    <string name="auto_backup_off">已关闭</string>
+    <string name="auto_backup_scope">每次更改记录后保存一份加密备份，只保留最近 %1$d 份自动备份。附件可通过完整资料库备份保存。</string>
+    <string name="backup_save_key">保存恢复密钥文件</string>
+    <string name="backup_recovery_key_note">请把恢复密钥文件和备份分开保存。重装后恢复备份时，选择该密钥文件。</string>
+    <string name="auto_backup_folder">选择本机备份文件夹</string>
+    <string name="auto_backup_disable">关闭自动备份</string>
+    <string name="backup_use_saved_key">使用已保存的恢复密钥</string>
+    <string name="backup_select_key">选择恢复密钥文件</string>
+    <string name="backup_key_failed">无法读取恢复密钥。</string>
+</resources>

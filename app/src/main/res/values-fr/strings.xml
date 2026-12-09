@@ -347,10 +347,10 @@
 <string name="wb_stats">Tendances</string>
 <string name="backup_bad_file">Ce fichier n\'est pas une sauvegarde compatible. Rien n\'a été modifié.</string>
 <string name="backup_export">Exporter une sauvegarde chiffrée</string>
-<string name="backup_export_desc">Toutes les données dans un fichier protégé par mot de passe</string>
+<string name="backup_export_desc">Enregistrez vos données dans un fichier chiffré</string>
 <string name="backup_password">Mot de passe de sauvegarde</string>
 <string name="backup_password_min">Au moins 8 caractères</string>
-<string name="backup_password_note">La sauvegarde ne peut pas être ouverte sans ce mot de passe, qui est irrécupérable. Conservez-le en lieu sûr.</string>
+<string name="backup_password_note">Si vous choisissez un mot de passe, conservez-le en lieu sûr. Il sera nécessaire pour restaurer cette sauvegarde.</string>
 <string name="backup_password_repeat">Répéter le mot de passe</string>
 <string name="backup_restore">Restaurer une sauvegarde</string>
 <string name="backup_restore_desc">Remplace tout sur cet appareil</string>

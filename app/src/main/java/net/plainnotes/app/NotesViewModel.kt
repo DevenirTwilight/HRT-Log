@@ -514,7 +514,10 @@ data class EditMedication(val medication:MedicationEntity?,val profile:ProfileEn
         withContext(Dispatchers.IO){
             // Stock-alert markers go first, so an interrupted wipe never leaves them behind a fresh database (ids restart).
             check(net.plainnotes.app.reminder.StockAlerts.clear(app)){"stock alerts not cleared"}
+            net.plainnotes.app.data.AutomaticBackup(app).disable()
             mutate{repo.destroyAll()}
+            net.plainnotes.app.data.AutomaticBackup(app).clearLocalSettings()
+            net.plainnotes.app.data.BackupRecoveryKey(app).clearLocalKey()
             net.plainnotes.app.attachments.AttachmentReconciliationStore.clearAll(
                 app.getSharedPreferences("attachment-reconciliation-v1",android.content.Context.MODE_PRIVATE))
             net.plainnotes.app.disguise.Disguise.disable(app); repo.destroy(net.plainnotes.app.data.Space.DECOY)

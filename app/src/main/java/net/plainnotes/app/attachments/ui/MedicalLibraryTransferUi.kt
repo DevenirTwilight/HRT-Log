@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import net.plainnotes.app.NotesViewModel
 import net.plainnotes.app.R
+import net.plainnotes.app.ui.BackupRecoveryKeyAction
 import net.plainnotes.app.attachments.AttachmentFlowController
 import net.plainnotes.app.attachments.RuntimeMedicalLibraryGateway
 import net.plainnotes.app.security.Session
@@ -54,7 +55,7 @@ import net.plainnotes.app.attachments.ui.MedicalLibraryTransferController.*
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.med_transfer_title),style=MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.med_transfer_scope))
-        val canChoose=!state.revoked && state.phase !in setOf(Phase.PICKING,Phase.PASSWORD,Phase.WORKING,Phase.REVIEW,Phase.RESTORING,Phase.UNKNOWN)
+        val canChoose=!state.revoked && state.phase !in setOf(Phase.PICKING,Phase.PASSWORD,Phase.RECOVERY_KEY_PICKING,Phase.WORKING,Phase.REVIEW,Phase.RESTORING,Phase.UNKNOWN)
         Button({onChoose(Mode.EXPORT)},enabled=canChoose) {Text(stringResource(R.string.med_transfer_export))}
         OutlinedButton({onChoose(Mode.RESTORE)},enabled=canChoose) {Text(stringResource(R.string.med_transfer_restore))}
         when(state.phase) {
@@ -80,22 +81,28 @@ import net.plainnotes.app.attachments.ui.MedicalLibraryTransferController.*
             Phase.REVOKED->Text(stringResource(R.string.med_transfer_revoked))
             else->{}
         }
-        if(state.phase in setOf(Phase.PICKING,Phase.PASSWORD,Phase.WORKING,Phase.REVIEW,Phase.RESTORING))TextButton(controller::cancel) {Text(stringResource(R.string.cancel))}
+        if(state.phase in setOf(Phase.PICKING,Phase.PASSWORD,Phase.RECOVERY_KEY_PICKING,Phase.WORKING,Phase.REVIEW,Phase.RESTORING))TextButton(controller::cancel) {Text(stringResource(R.string.cancel))}
     }
-    if(state.phase==Phase.PASSWORD)MedicalTransferPasswordDialog(
+    if(state.phase in setOf(Phase.PASSWORD,Phase.RECOVERY_KEY_PICKING))MedicalTransferPasswordDialog(
         stringResource(if(state.mode==Mode.EXPORT)R.string.med_transfer_export else R.string.med_transfer_restore),
-        stringResource(R.string.med_transfer_password_note),state.mode==Mode.EXPORT,controller::cancel,controller::password)
+        stringResource(R.string.med_transfer_password_note),state.mode==Mode.EXPORT,controller::cancel,
+        controller::beginRecoveryKeyPicker,controller::endRecoveryKeyPicker,controller::password)
     if(abortConfirmation)AlertDialog(onDismissRequest={abortConfirmation=false},title={Text(stringResource(R.string.med_transfer_abort))},
         text={Text(stringResource(R.string.med_transfer_abort_warning))},confirmButton={TextButton({abortConfirmation=false;controller.abortPending()}){Text(stringResource(R.string.med_transfer_abort))}},
         dismissButton={TextButton({abortConfirmation=false}){Text(stringResource(R.string.cancel))}})
 }
 
 /** Restore accepts every protocol-valid length; new exports retain the existing 8-character UI minimum. */
-@Composable private fun MedicalTransferPasswordDialog(title:String,note:String,confirm:Boolean,onDismiss:()->Unit,onOk:(CharArray)->Unit) {
+@Composable private fun MedicalTransferPasswordDialog(title:String,note:String,confirm:Boolean,onDismiss:()->Unit,
+    beforeKeyPicker:()->Boolean,afterKeyPicker:()->Unit,onOk:(CharArray)->Unit) {
     var password by remember {mutableStateOf("")};var repeated by remember {mutableStateOf("")}
     fun dismiss() {password="";repeated="";onDismiss()}
     AlertDialog(onDismissRequest=::dismiss,title={Text(title)},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(note)
+        BackupRecoveryKeyAction(confirm,beforePicker={
+            password="";repeated=""
+            beforeKeyPicker()
+        },afterPicker=afterKeyPicker,onKey=onOk)
         OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text(stringResource(R.string.backup_password))},singleLine=true,
             visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
         if(confirm)OutlinedTextField(repeated,{repeated=it},Modifier.fillMaxWidth(),label={Text(stringResource(R.string.backup_password_repeat))},singleLine=true,

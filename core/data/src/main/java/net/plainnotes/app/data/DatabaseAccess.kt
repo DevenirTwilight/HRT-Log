@@ -7,6 +7,11 @@ import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import androidx.room.withTransaction
 import androidx.room.Room
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.security.KeyStore
@@ -18,6 +23,8 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import javax.inject.Singleton
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 class DataLockedException : IllegalStateException("Credential storage unavailable")
 class KeyRecoveryRequired(cause: Throwable? = null) : IllegalStateException("Encrypted data requires recovery",cause)
@@ -112,6 +119,29 @@ enum class Space(val file:String,val wrap:String,val alias:String) {
     /** One root native transaction serializes the final authority switch with the ENTIRE
      * selected database transaction (including its commit). No untrusted callback selects a path. */
     internal suspend fun <T> withGenerationTransaction(space:Space,checkBinding:(NotesDatabase)->Unit,beforeCommit:()->Unit={},
+        action:suspend(NotesDatabase)->T):T {
+        val automatic=AutomaticBackup(context)
+        if(space!=Space.PRIMARY || !automatic.enabled || currentCoroutineContext()[AutomaticBackupTransaction]!=null)
+            return generationTransaction(space,checkBinding,beforeCommit,action)
+        var captured=false
+        val result=withContext(AutomaticBackupTransaction()) {
+            generationTransaction(space,checkBinding,beforeCommit) {database->
+                val raw=database.openHelper.writableDatabase
+                val before=AutomaticBackup.changes(raw)
+                action(database).also {
+                    if(AutomaticBackup.changes(raw)!=before && automatic.enabled)captured=automatic.capture(raw)
+                }
+            }
+        }
+        if(captured)AutomaticBackup.wake()
+        return result
+    }
+
+    private class AutomaticBackupTransaction:AbstractCoroutineContextElement(Key) {
+        companion object Key:CoroutineContext.Key<AutomaticBackupTransaction>
+    }
+
+    private suspend fun <T> generationTransaction(space:Space,checkBinding:(NotesDatabase)->Unit,beforeCommit:()->Unit={},
         action:suspend(NotesDatabase)->T):T = holdGeneration().use {
         val selected=get(space)
         val root=synchronized(this) {instances[space]} ?: selected // overridden in-memory test access
@@ -120,6 +150,30 @@ enum class Space(val file:String,val wrap:String,val alias:String) {
             if(space==Space.PRIMARY)LibraryAuthority.requireNoPending(root.openHelper.writableDatabase)
             checkBinding(current)
             if(current===root) action(current).also {beforeCommit()} else current.withTransaction {action(current).also {beforeCommit()}}
+        }
+    }
+
+    private val backupDelivery=Mutex()
+    suspend fun deliverAutomaticBackups():Unit=withContext(Dispatchers.IO) {
+        backupDelivery.withLock {
+            val backup=AutomaticBackup(context)
+            if(!backup.enabled || !context.getDatabasePath(Space.PRIMARY.file).isFile)return@withLock
+            holdGeneration().use {
+                val active=get(Space.PRIMARY)
+                val root=legacyRoot(Space.PRIMARY)
+                active.withTransaction {if(backup.enabled)backup.seed(active.openHelper.writableDatabase)}
+                for(database in listOf(root,active).distinct()) {
+                    val raw=database.openHelper.writableDatabase
+                    while(backup.enabled) {
+                        val pending=database.withTransaction {backup.pending(raw)} ?: break
+                        try {
+                            if(!backup.publish(pending))break
+                            database.withTransaction {backup.acknowledge(raw,pending.id)}
+                            backup.forgetPendingDestination(pending.id)
+                        } finally {pending.bytes.fill(0)}
+                    }
+                }
+            }
         }
     }
     companion object {

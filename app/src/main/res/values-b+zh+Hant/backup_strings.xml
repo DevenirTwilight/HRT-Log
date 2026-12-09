@@ -1,0 +1,13 @@
+<resources>
+    <string name="auto_backup_title">自動備份</string>
+    <string name="auto_backup_on">已開啟</string>
+    <string name="auto_backup_off">已關閉</string>
+    <string name="auto_backup_scope">每次變更記錄後儲存一份加密備份，只保留最近 %1$d 份自動備份。附件可透過完整資料庫備份儲存。</string>
+    <string name="backup_save_key">儲存復原金鑰檔案</string>
+    <string name="backup_recovery_key_note">請把復原金鑰檔案和備份分開儲存。重新安裝後還原備份時，請選擇該金鑰檔案。</string>
+    <string name="auto_backup_folder">選擇本機備份資料夾</string>
+    <string name="auto_backup_disable">關閉自動備份</string>
+    <string name="backup_use_saved_key">使用已儲存的復原金鑰</string>
+    <string name="backup_select_key">選擇復原金鑰檔案</string>
+    <string name="backup_key_failed">無法讀取復原金鑰。</string>
+</resources>

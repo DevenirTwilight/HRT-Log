@@ -1,0 +1,13 @@
+<resources>
+    <string name="auto_backup_title">Sauvegardes automatiques</string>
+    <string name="auto_backup_on">Activées</string>
+    <string name="auto_backup_off">Désactivées</string>
+    <string name="auto_backup_scope">Une copie chiffrée des données est enregistrée après chaque modification. Les %1$d dernières copies automatiques sont conservées. Pour les pièces jointes, utilisez la sauvegarde complète.</string>
+    <string name="backup_save_key">Enregistrer le fichier de clé</string>
+    <string name="backup_recovery_key_note">Gardez le fichier de clé de récupération à part des sauvegardes. Après une réinstallation, sélectionnez ce fichier pour restaurer une sauvegarde.</string>
+    <string name="auto_backup_folder">Choisir un dossier local</string>
+    <string name="auto_backup_disable">Désactiver les sauvegardes automatiques</string>
+    <string name="backup_use_saved_key">Utiliser la clé enregistrée</string>
+    <string name="backup_select_key">Sélectionner le fichier de clé</string>
+    <string name="backup_key_failed">Impossible de lire la clé de récupération.</string>
+</resources>

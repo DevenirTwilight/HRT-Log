@@ -347,10 +347,10 @@
 <string name="wb_stats">Trends</string>
 <string name="backup_bad_file">This file is not a compatible backup. Nothing was changed.</string>
 <string name="backup_export">Export encrypted backup</string>
-<string name="backup_export_desc">All data in one file protected by a password</string>
+<string name="backup_export_desc">Save your records in an encrypted file</string>
 <string name="backup_password">Backup password</string>
 <string name="backup_password_min">At least 8 characters</string>
-<string name="backup_password_note">The backup cannot be opened without this password, and it cannot be recovered. Keep it somewhere safe.</string>
+<string name="backup_password_note">If you choose a password, keep it safe. You will need it to restore that backup.</string>
 <string name="backup_password_repeat">Repeat password</string>
 <string name="backup_restore">Restore a backup</string>
 <string name="backup_restore_desc">Replaces everything on this device</string>
