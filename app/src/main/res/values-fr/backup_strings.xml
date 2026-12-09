@@ -10,4 +10,6 @@
     <string name="backup_use_saved_key">Utiliser la clé enregistrée</string>
     <string name="backup_select_key">Sélectionner le fichier de clé</string>
     <string name="backup_key_failed">Impossible de lire la clé de récupération.</string>
+    <string name="backup_encrypted_records_desc">Enregistrez vos données dans un fichier chiffré</string>
+    <string name="backup_password_option_note">Si vous choisissez un mot de passe, conservez-le en lieu sûr. Il sera nécessaire pour restaurer cette sauvegarde.</string>
 </resources>

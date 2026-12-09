@@ -27,13 +27,18 @@ android {
     namespace = "net.plainnotes.app"
     compileSdk = 37
     buildToolsVersion = "37.0.0"
-    defaultConfig { minSdk = 26; applicationId = "net.plainnotes.app"; targetSdk = 37; versionCode = 48; versionName = "0.2.0"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    defaultConfig { minSdk = 26; applicationId = "net.plainnotes.app"; targetSdk = 37; versionCode = 49; versionName = "0.2.0"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SOURCE_SHA", "\"$sourceSha\""); buildConfigField("String", "SOURCE_COMMIT_TIME_UTC", "\"$sourceCommitTimeUtc\""); buildConfigField("boolean", "SOURCE_DIRTY", sourceDirty.toString()); buildConfigField("String", "SOURCE_ORIGIN", "\"$sourceOrigin\"") }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Optional: -ProbolectricDir=<dir with android-all jars> runs Robolectric offline (sandboxes without direct Maven access).
         unitTests.all { t ->
+            if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                // Keep the full Robolectric suite in bounded worker batches on hosted runners.
+                t.maxHeapSize = "1024m"
+                t.forkEvery = 32L
+            }
             if(System.getenv("BUTTON_AUDIT")=="1")t.outputs.upToDateWhen { false }
             providers.gradleProperty("robolectricDir").orNull?.let { t.systemProperty("robolectric.offline", "true"); t.systemProperty("robolectric.dependency.dir", it) } }
     }

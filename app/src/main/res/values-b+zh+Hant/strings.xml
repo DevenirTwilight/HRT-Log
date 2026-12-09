@@ -347,10 +347,10 @@
 <string name="wb_stats">趨勢統計</string>
 <string name="backup_bad_file">這不是相容的備份檔案，沒有做任何更改。</string>
 <string name="backup_export">匯出加密備份</string>
-<string name="backup_export_desc">將記錄儲存到加密檔案</string>
+<string name="backup_export_desc">全部資料儲存為一個由密碼保護的檔案</string>
 <string name="backup_password">備份密碼</string>
 <string name="backup_password_min">至少 8 個字元</string>
-<string name="backup_password_note">如果選擇使用密碼，請妥善保管。還原這份備份時需要該密碼。</string>
+<string name="backup_password_note">沒有這個密碼就無法開啟備份，而且密碼無法找回。請妥善保管。</string>
 <string name="backup_password_repeat">再次輸入密碼</string>
 <string name="backup_restore">從備份恢復</string>
 <string name="backup_restore_desc">會替換這台裝置上的全部資料</string>

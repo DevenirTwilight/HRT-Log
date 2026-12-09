@@ -10,4 +10,6 @@
     <string name="backup_use_saved_key">Use saved recovery key</string>
     <string name="backup_select_key">Choose recovery key file</string>
     <string name="backup_key_failed">Could not read the recovery key.</string>
+    <string name="backup_encrypted_records_desc">Save your records in an encrypted file</string>
+    <string name="backup_password_option_note">If you choose a password, keep it safe. You will need it to restore that backup.</string>
 </resources>

@@ -10,4 +10,6 @@
     <string name="backup_use_saved_key">使用已保存的恢复密钥</string>
     <string name="backup_select_key">选择恢复密钥文件</string>
     <string name="backup_key_failed">无法读取恢复密钥。</string>
+    <string name="backup_encrypted_records_desc">将记录保存到加密文件</string>
+    <string name="backup_password_option_note">如果选择使用密码，请妥善保管。恢复这份备份时需要该密码。</string>
 </resources>

@@ -18,6 +18,8 @@ class LocalDataWipeCoverageTest {
         "notify" to "NotificationPrefs(app).clear()",
         "stock_alerts" to "StockAlerts.clear(app)",
         "reminder_test" to "ReminderTestLog(app).clear()",
+        "automatic-backup" to "AutomaticBackup(app).clearLocalSettings()",
+        "portable-backup-key" to "BackupRecoveryKey(app).clearLocalKey()",
     )
 
     @Test fun everyPreferenceStoreIsClearedByDeleteAllData() {

@@ -93,7 +93,7 @@ import net.plainnotes.app.data.BackupRecoveryKey
             catch(_:Exception) {awaitingImportPicker=false;importScope=null;model.dataJob.value=NotesViewModel.DataJob.Failed(R.string.operation_error)}
         }
         if(job is NotesViewModel.DataJob.ImportCancelled)Text(stringResource(R.string.import_cancelled),style=MaterialTheme.typography.bodySmall)
-        DataRow(Icons.Outlined.Lock, stringResource(R.string.backup_export), stringResource(R.string.backup_export_desc)) {
+        DataRow(Icons.Outlined.Lock, stringResource(R.string.backup_export), stringResource(R.string.backup_encrypted_records_desc)) {
             awaitingBackupPicker=true
             try{backupLauncher.launchPicker("notes-${LocalDate.now()}.pnbak")}
             catch(_:Exception){awaitingBackupPicker=false;model.dataJob.value=NotesViewModel.DataJob.Failed(R.string.operation_error)}
@@ -111,7 +111,7 @@ import net.plainnotes.app.data.BackupRecoveryKey
         DataRow(Icons.Outlined.DeleteForever, stringResource(R.string.wipe), stringResource(R.string.wipe_desc), danger = true) { wipe = true }
     }
 
-    backupUri?.let { uri -> PasswordDialog(stringResource(R.string.backup_export),stringResource(R.string.backup_password_note),true,{backupUri=null},recoveryKey=true) { pw ->
+    backupUri?.let { uri -> PasswordDialog(stringResource(R.string.backup_export),stringResource(R.string.backup_password_option_note),true,{backupUri=null},recoveryKey=true) { pw ->
         if(backupUri==uri){backupUri=null;model.exportBackup(uri,pw)}else pw.fill('\u0000')
     } }
     when(val stage=restore.stage) {
@@ -120,7 +120,7 @@ import net.plainnotes.app.data.BackupRecoveryKey
             try{protectionBackupLauncher.launchPicker("notes-${LocalDate.now()}.pnbak")}
             catch(_:Exception){restore.pickerFailed()}
         },restore::continueRestore)
-        is net.plainnotes.app.privacy.RestoreProtection.Stage.BackupPassword->PasswordDialog(stringResource(R.string.backup_export),stringResource(R.string.backup_password_note),true,restore::cancelPassword,recoveryKey=true) { pw ->
+        is net.plainnotes.app.privacy.RestoreProtection.Stage.BackupPassword->PasswordDialog(stringResource(R.string.backup_export),stringResource(R.string.backup_password_option_note),true,restore::cancelPassword,recoveryKey=true) { pw ->
             if(restore.beginBackup(stage.source,stage.target)){model.clearDataJob();model.exportBackup(stage.target,pw)}else pw.fill('\u0000')
         }
         is net.plainnotes.app.privacy.RestoreProtection.Stage.RestorePassword->PasswordDialog(stringResource(R.string.backup_restore),stringResource(R.string.backup_restore_warning),false,restore::cancelPassword,recoveryKey=true) { pw ->
