@@ -11,7 +11,6 @@ import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import net.plainnotes.app.R
 import net.plainnotes.app.data.BackupRecoveryKey
 import net.plainnotes.app.security.Session
@@ -27,7 +26,7 @@ internal fun BackupRecoveryKeyAction(
 ) {
     val context=LocalContext.current
     val keys=remember(context) { BackupRecoveryKey(context) }
-    val scope=rememberCoroutineScope()
+    val scope=rememberMainThreadScope()
     val deliver by rememberUpdatedState(onKey)
     var owner by remember { mutableStateOf<Session.Authorization?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -38,7 +37,7 @@ internal fun BackupRecoveryKeyAction(
         scope.launch {
             var secret:CharArray?=null
             try {
-                withContext(Dispatchers.IO) { secret=source?.let(keys::read) ?: keys.password() }
+                computeOffMain(Dispatchers.IO) { secret=source?.let(keys::read) ?: keys.password() }
                 if(Session.authorization.value==authorization) {
                     deliver(checkNotNull(secret))
                     secret=null

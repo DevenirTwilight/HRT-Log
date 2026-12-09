@@ -32,7 +32,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import net.plainnotes.app.AutomaticBackupWorker
 import net.plainnotes.app.data.AutomaticBackup
 import net.plainnotes.app.data.BackupRecoveryKey
@@ -186,7 +185,7 @@ import net.plainnotes.app.data.BackupRecoveryKey
     val context=LocalContext.current
     val backup=remember(context) {AutomaticBackup(context)}
     val keys=remember(context) {BackupRecoveryKey(context)}
-    val scope=rememberCoroutineScope()
+    val scope=rememberMainThreadScope()
     var enabled by remember {mutableStateOf(backup.enabled)}
     var keyAvailable by remember {mutableStateOf(keys.available)}
     var opened by remember {mutableStateOf(false)}
@@ -205,7 +204,7 @@ import net.plainnotes.app.data.BackupRecoveryKey
         busy=true
         scope.launch {
             try {
-                withContext(Dispatchers.IO) {operation()}
+                computeOffMain(Dispatchers.IO) {operation()}
                 enabled=backup.enabled
                 keyAvailable=keys.available
             } catch(e:CancellationException) {
