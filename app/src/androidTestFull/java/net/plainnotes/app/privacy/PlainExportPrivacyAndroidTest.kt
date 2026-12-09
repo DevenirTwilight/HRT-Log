@@ -16,15 +16,15 @@ class PlainExportPrivacyAndroidTest {
         fun text(id:Int)=ui.activity.getString(id)
         val file=File(ui.activity.cacheDir,"b2-synthetic-cancelled-backup.pnbak")
         try {
-            ui.onNodeWithText(text(R.string.backup_export_desc)).assertExists()
-            ui.onNodeWithText(text(R.string.backup_password_note)).assertDoesNotExist()
+            ui.onNodeWithText(text(R.string.backup_encrypted_records_desc)).assertExists()
+            ui.onNodeWithText(text(R.string.backup_password_option_note)).assertDoesNotExist()
             SyntheticPicker.result(Intent.ACTION_CREATE_DOCUMENT,Uri.fromFile(file)){
                 ui.onNodeWithText(text(R.string.backup_export)).performScrollTo().performClick()
             }
-            ui.onNodeWithText(text(R.string.backup_password_note)).assertExists()
+            ui.onNodeWithText(text(R.string.backup_password_option_note)).assertExists()
             ui.onNodeWithTag("export-privacy-notice").assertDoesNotExist()
             ui.onNodeWithText(text(R.string.cancel)).performClick()
-            ui.onNodeWithText(text(R.string.backup_password_note)).assertDoesNotExist()
+            ui.onNodeWithText(text(R.string.backup_password_option_note)).assertDoesNotExist()
         }finally{file.delete()}
     }
 }

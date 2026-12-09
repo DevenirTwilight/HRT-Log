@@ -63,7 +63,7 @@ class PlainExportEntryTest {
         assertTrue(model.dataJob.value is NotesViewModel.DataJob.Idle)
     }
     @Test fun encryptedBackupIsSeparateFromPlainExports(){
-        data();ui.onNodeWithText(text(R.string.backup_export_desc)).assertExists()
+        data();ui.onNodeWithText(text(R.string.backup_encrypted_records_desc)).assertExists()
         // Opening the password dialog is exercised with the same assertions on API35 (see PlainExportPrivacyAndroidTest).
         assertTrue(launches.isEmpty())
         ui.onNodeWithTag("export-privacy-notice").assertDoesNotExist()
@@ -71,9 +71,9 @@ class PlainExportEntryTest {
     @Test fun backupPickerComesBeforeAnyPasswordAndCancellationStaysIdle(){
         data();ui.onNodeWithText(text(R.string.backup_export)).performScrollTo().performClick()
         picker("application/octet-stream","notes-")
-        ui.onNodeWithText(text(R.string.backup_password_note)).assertDoesNotExist()
+        ui.onNodeWithText(text(R.string.backup_password_option_note)).assertDoesNotExist()
         ui.runOnUiThread{registry.dispatchResult(request,Activity.RESULT_CANCELED,null)}
-        ui.onNodeWithText(text(R.string.backup_password_note)).assertDoesNotExist()
+        ui.onNodeWithText(text(R.string.backup_password_option_note)).assertDoesNotExist()
         assertTrue(model.dataJob.value is NotesViewModel.DataJob.Idle)
         assertNull(model.backupHistory.state.value.lastExport)
     }
